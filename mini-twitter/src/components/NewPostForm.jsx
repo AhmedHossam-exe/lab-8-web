@@ -4,9 +4,10 @@ const NewPostForm = ({ onCreatePost }) => {
   const [name, setName] = useState('');
   const [content, setContent] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onCreatePost({ name, content });
+    const created = await onCreatePost({ name, content });
+    if (created === false) return;
     setName('');
     setContent('');
   };

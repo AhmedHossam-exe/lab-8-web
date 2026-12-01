@@ -3,9 +3,10 @@ import React, { useState } from 'react';
 const NewCommentForm = ({ onCreateComment }) => {
   const [comment, setComment] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onCreateComment({ comment });
+    const created = await onCreateComment({ comment });
+    if (created === false) return;
     setComment('');
   };
 

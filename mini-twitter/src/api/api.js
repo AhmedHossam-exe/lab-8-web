@@ -8,11 +8,8 @@ const fetchJson = async (url, options) => {
       throw new Error(`Request failed with status ${response.status}`);
     }
 
-    if (response.status === 204) {
-      return null;
-    }
-
-    return await response.json();
+    const responseBody = await response.text();
+    return responseBody ? JSON.parse(responseBody) : null;
   } catch (error) {
     throw new Error(`Unable to complete request: ${error.message}`);
   }

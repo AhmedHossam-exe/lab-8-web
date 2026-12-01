@@ -11,6 +11,8 @@ const App = () => {
   const [selectedPostId, setSelectedPostId] = useState(null);
   const [selectedPost, setSelectedPost] = useState(null);
   const [comments, setComments] = useState([]);
+  const [commentsByPostId, setCommentsByPostId] = useState({});
+  const [error, setError] = useState('');
 
   // Load initial posts
   useEffect(() => {
@@ -20,6 +22,7 @@ const App = () => {
         setPosts(data);
       } catch (err) {
         console.error("Failed to load posts", err);
+        setError(`Failed to load posts: ${err.message}`);
       }
     };
     loadPosts();
@@ -27,14 +30,27 @@ const App = () => {
 
   // Handler to select a post and switch to detail view
   const handleSelectPost = async (postId) => {
+    const localPost = posts.find(
+      (post) => String(post.id) === String(postId) && String(post.id).startsWith('local-'),
+    );
+
+    if (localPost) {
+      setSelectedPostId(postId);
+      setSelectedPost(localPost);
+      setComments(commentsByPostId[postId] || []);
+      setView('DETAIL_VIEW');
+      return;
+    }
+
     try {
       setSelectedPostId(postId);
       const { post, comments } = await getPostDetails(postId);
       setSelectedPost(post);
-      setComments(comments);
+      setComments([...comments, ...(commentsByPostId[postId] || [])]);
       setView('DETAIL_VIEW');
     } catch (err) {
       console.error("Failed to load post details", err);
+      setError(`Failed to load post details: ${err.message}`);
     }
   };
 
@@ -48,32 +64,50 @@ const App = () => {
 
   // Handler to create a new post
   const handleCreatePost = async (newPostData) => {
+    setError('');
     try {
-      await createNewPost(newPostData);
-      // After creating, re-fetch all posts to update the list
-      const data = await getAllPosts();
-      setPosts(data);
+      const createdPost = await createNewPost(newPostData);
+      const post = {
+        ...newPostData,
+        ...(createdPost || {}),
+        id: createdPost?.id ?? `local-${Date.now()}`,
+      };
+      setPosts((currentPosts) => [post, ...currentPosts]);
+      return true;
     } catch (err) {
       console.error("Failed to create post", err);
+      setError(`Failed to create post: ${err.message}`);
+      return false;
     }
   };
 
   // Handler to create a new comment
   const handleCreateComment = async (newCommentData) => {
     if (!selectedPostId) return;
+    setError('');
     try {
-      await createNewComment(selectedPostId, newCommentData);
-      // After creating, re-fetch post details to update comments
-      const { comments } = await getPostDetails(selectedPostId);
-      setComments(comments);
+      const isLocalPost = String(selectedPostId).startsWith('local-');
+      const createdComment = isLocalPost
+        ? null
+        : await createNewComment(selectedPostId, newCommentData);
+      const comment = { ...newCommentData, ...(createdComment || {}) };
+      setComments((currentComments) => [...currentComments, comment]);
+      setCommentsByPostId((currentComments) => ({
+        ...currentComments,
+        [selectedPostId]: [...(currentComments[selectedPostId] || []), comment],
+      }));
+      return true;
     } catch (err) {
       console.error("Failed to create comment", err);
+      setError(`Failed to create comment: ${err.message}`);
+      return false;
     }
   };
 
   return (
     <div style={{ maxWidth: '800px', margin: '0 auto', padding: '20px' }}>
       <h1>Mini-Twitter</h1>
+      {error && <p role="alert">{error}</p>}
       {view === 'LIST_VIEW' ? (
         <>
           <NewPostForm onCreatePost={handleCreatePost} />
